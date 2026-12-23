@@ -1,0 +1,80 @@
+name: Deploy demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_ref:
+        description: Branch, tag, or commit to deploy (use a known-good commit for rollback).
+        type: string
+        required: true
+        default: main
+      simulate_failure:
+        description: Deploy the controlled unhealthy version for the incident exercise.
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: demo
+    env:
+      AWS_REGION: ap-south-1
+      ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_ref }}
+      - name: Record selected source revision
+        run: echo "RELEASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Build release artifact
+        run: |
+          docker build --tag "greengrid-energy-portal:${RELEASE_SHA}" .
+          docker save "greengrid-energy-portal:${RELEASE_SHA}" --output greengrid-release.tar
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Upload artifact and deploy through Systems Manager
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$ARTIFACT_BUCKET" ]]; then
+            echo "Missing Terraform output or repository variable ARTIFACT_BUCKET." >&2
+            exit 1
+          fi
+          aws s3 cp greengrid-release.tar "s3://${ARTIFACT_BUCKET}/releases/${RELEASE_SHA}.tar"
+          INSTANCE_ID="$(aws ec2 describe-instances \
+            --filters "Name=tag:Project,Values=GreenGrid" "Name=tag:Environment,Values=demo" "Name=instance-state-name,Values=running" \
+            --query 'Reservations[0].Instances[0].InstanceId' --output text)"
+          if [[ "$INSTANCE_ID" == "None" || -z "$INSTANCE_ID" ]]; then
+            echo "No running tagged GreenGrid demo instance found." >&2
+            exit 1
+          fi
+          COMMAND_ID="$(aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --parameters "commands=[\"aws s3 cp s3://${ARTIFACT_BUCKET}/releases/${RELEASE_SHA}.tar /tmp/greengrid-release.tar\",\"docker load --input /tmp/greengrid-release.tar\",\"docker rm --force greengrid-portal || true\",\"docker run --detach --restart unless-stopped --publish 80:3000 --name greengrid-portal -e APP_VERSION=${RELEASE_SHA} -e APP_FAIL=${{ inputs.simulate_failure }} greengrid-energy-portal:${RELEASE_SHA}\",\"rm -f /tmp/greengrid-release.tar\"]" \
+            --query 'Command.CommandId' --output text)"
+          aws ssm wait command-executed --command-id "$COMMAND_ID" --instance-id "$INSTANCE_ID"
+          PUBLIC_IP="$(aws ec2 describe-instances --instance-ids "$INSTANCE_ID" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)"
+          attempt=0
+          while (( attempt < 18 )); do
+            if curl --fail --silent "http://${PUBLIC_IP}/health"; then
+              echo
+              echo "Deployment healthy at http://${PUBLIC_IP}/"
+              exit 0
+            fi
+            sleep 10
+            ((attempt += 1))
+          done
+          echo "Health check failed; run the rollback instructions in docs/runbook.md." >&2
+          exit 1

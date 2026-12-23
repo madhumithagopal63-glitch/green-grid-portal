@@ -1,0 +1,6 @@
+---
+- name: Configure the GreenGrid demo host
+  hosts: portal
+  become: true
+  roles:
+    - portal_host

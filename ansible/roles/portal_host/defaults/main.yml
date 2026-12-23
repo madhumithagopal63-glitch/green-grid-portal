@@ -1,0 +1,3 @@
+---
+portal_container_log_max_size: "10m"
+portal_container_log_max_file: "3"

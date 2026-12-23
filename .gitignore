@@ -1,0 +1,17 @@
+node_modules/
+.env
+.env.*
+!.env.example
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/*.tfplan
+terraform/tfplan
+terraform/crash.log
+terraform/terraform-provider*
+ansible/inventory.ini
+*.pem
+*.key
+*.tar
+coverage/
+.DS_Store

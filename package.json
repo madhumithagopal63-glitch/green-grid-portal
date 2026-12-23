@@ -1,0 +1,15 @@
+{
+  "name": "greengrid-energy-portal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GreenGrid Energy solar farm operations capstone",
+  "main": "app/server.js",
+  "scripts": {
+    "start": "node app/server.js",
+    "demo:incident": "bash scripts/local-incident-demo.sh",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

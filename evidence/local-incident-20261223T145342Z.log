@@ -1,0 +1,23 @@
+GreenGrid local Docker incident drill
+Started (UTC): 2026-12-23T14:53:42Z
+Scope: isolated local containers only; no AWS or shared cloud resources
+sha256:7b46498f176f6468bea6ce7a685a6395d6d800e13412f83cbb8eba8f2784188d
+Built image: greengrid-energy-portal:incident-20261223t145342z-2824
+
+Failure detected: HTTP 503
+{"status":"unhealthy","version":"1.0.0","requestId":"7e0b88e7-2244-44e1-8bdf-be41476f8174"}
+greengrid_http_requests_total 1
+greengrid_http_errors_total 1
+{"level":"info","message":"GreenGrid portal started","port":3000,"version":"1.0.0"}
+{"level":"error","requestId":"7e0b88e7-2244-44e1-8bdf-be41476f8174","method":"GET","path":"/health","statusCode":503,"durationMs":11.67}
+{"level":"info","requestId":"80a97a09-aaeb-43e5-9ac6-da7c60dc7504","method":"GET","path":"/metrics","statusCode":200,"durationMs":3.83}
+
+Recovery verified: HTTP 200
+{"status":"healthy","version":"1.0.0","requestId":"4c5b93c6-9b41-42e1-a73e-56d37c9fcd25"}
+{"totalFacilities":3,"totalGenerationKw":690,"facilitiesOffline":1}
+{"level":"info","message":"GreenGrid portal started","port":3000,"version":"1.0.0"}
+{"level":"info","requestId":"4c5b93c6-9b41-42e1-a73e-56d37c9fcd25","method":"GET","path":"/health","statusCode":200,"durationMs":17.86}
+{"level":"info","requestId":"2f6e9846-74a4-4fd0-a44e-5e87c85658ef","method":"GET","path":"/api/summary","statusCode":200,"durationMs":5.94}
+
+Completed (UTC): 2026-12-23T14:53:47Z
+Evidence file: /root/greengrid-energy-portal/evidence/local-incident-20261223T145342Z.log

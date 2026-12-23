@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0c1d19">
+    <title>GreenGrid | Operations</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="GreenGrid home">
+          <span class="brand-mark" aria-hidden="true">G</span>
+          <span>GreenGrid<span class="brand-light"> Energy</span></span>
+        </a>
+        <div class="live-indicator"><span class="pulse"></span><span id="app-health">Checking service</span></div>
+      </header>
+
+      <section class="hero">
+        <div>
+          <p class="eyebrow">OPERATIONS OVERVIEW <span id="today"></span></p>
+          <h1>Solar, at a glance.</h1>
+          <p class="intro">Live operational snapshot across your solar portfolio.</p>
+        </div>
+        <div class="version-chip">APPLICATION <strong id="app-version">—</strong></div>
+      </section>
+
+      <section class="summary-grid" aria-label="Portfolio summary">
+        <article class="summary-card">
+          <span class="card-label">Facilities</span>
+          <div class="metric"><span id="facility-count">—</span><span class="metric-unit">sites</span></div>
+          <span class="card-note">Across Tamil Nadu</span>
+        </article>
+        <article class="summary-card highlight">
+          <span class="card-label">Total generation</span>
+          <div class="metric"><span id="generation-total">—</span><span class="metric-unit">kW</span></div>
+          <span class="card-note">Current output</span>
+        </article>
+        <article class="summary-card">
+          <span class="card-label">Facilities offline</span>
+          <div class="metric"><span id="offline-count">—</span><span class="metric-unit">sites</span></div>
+          <span class="card-note">Require attention</span>
+        </article>
+      </section>
+
+      <section class="facilities-section">
+        <div class="section-heading">
+          <div><p class="eyebrow">FIELD STATUS</p><h2>Solar facilities</h2></div>
+          <span class="updated-label"><span class="pulse"></span>Demo data</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Facility</th><th>Generation</th><th>Target</th><th>Performance</th><th>Status</th></tr></thead>
+            <tbody id="facility-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer><span>GREENGRID ENERGY <span class="footer-separator">/</span> OPERATIONS PORTAL</span><span>Synthetic training data · Not connected to live equipment</span></footer>
+    </main>
+    <script>
+      const statusClass = (status) => status.toLowerCase();
+      const facilityRows = document.querySelector('#facility-rows');
+      const refresh = async () => {
+        try {
+          const [healthResponse, facilitiesResponse, summaryResponse, versionResponse] = await Promise.all([
+            fetch('/health'), fetch('/api/facilities'), fetch('/api/summary'), fetch('/version')
+          ]);
+          const [health, facilityData, summary, version] = await Promise.all([
+            healthResponse.json(), facilitiesResponse.json(), summaryResponse.json(), versionResponse.json()
+          ]);
+          document.querySelector('#app-health').textContent = health.status === 'healthy' ? 'Application healthy' : 'Application unhealthy';
+          document.querySelector('#app-health').className = health.status === 'healthy' ? '' : 'unhealthy';
+          document.querySelector('#app-version').textContent = version.version;
+          document.querySelector('#facility-count').textContent = summary.totalFacilities;
+          document.querySelector('#generation-total').textContent = summary.totalGenerationKw.toLocaleString();
+          document.querySelector('#offline-count').textContent = summary.facilitiesOffline;
+          facilityRows.innerHTML = facilityData.facilities.map((facility) => {
+            const percentage = Math.min(100, Math.round(facility.generationKw / facility.targetKw * 100));
+            return `<tr>
+              <td><span class="facility-name">${facility.name}</span><span class="facility-region">Tamil Nadu, India</span></td>
+              <td class="generation">${facility.generationKw.toLocaleString()} <span>kW</span></td>
+              <td>${facility.targetKw.toLocaleString()} <span class="muted">kW</span></td>
+              <td><div class="progress-track"><span class="progress-fill ${statusClass(facility.status)}" style="width:${percentage}%"></span></div><span class="progress-label">${percentage}% of target</span></td>
+              <td><span class="status ${statusClass(facility.status)}"><span class="status-dot"></span>${facility.status}</span></td>
+            </tr>`;
+          }).join('');
+        } catch {
+          document.querySelector('#app-health').textContent = 'Application unavailable';
+          document.querySelector('#app-health').className = 'unhealthy';
+        }
+      };
+      document.querySelector('#today').textContent = new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }).toUpperCase();
+      refresh();
+    </script>
+  </body>
+</html>
